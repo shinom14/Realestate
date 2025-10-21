@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mumbai Real Estate ROI Forecaster</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #030712; color: #f9fafb; }
+        .form-panel { background-color: rgba(17, 24, 39, 0.8); backdrop-filter: blur(10px); border: 1px solid #374151; }
+        .card { background-color: #1f2937; border: 1px solid #4b5563; }
+        .slider-thumb { appearance: none; width: 24px; height: 24px; background: #34d399; cursor: pointer; border-radius: 50%; border: 4px solid #111827; }
+        input[type='range']::-webkit-slider-thumb { @apply slider-thumb; }
+        input[type='range']::-moz-range-thumb { @apply slider-thumb; }
+        .loader { border: 4px solid #374151; border-top: 4px solid #34d399; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8">
+    <div class="w-full max-w-6xl mx-auto">
+        <header class="text-center mb-10">
+            <h1 class="text-5xl font-extrabold text-white">ROI Forecaster<span class="text-emerald-400">.AI</span></h1>
+            <p class="mt-2 text-lg text-gray-400">AI-Powered Real Estate Investment Returns for Mumbai & Navi Mumbai</p>
+        </header>
+
+        <!-- Investment Form Panel -->
+        <div class="form-panel p-8 rounded-2xl sticky top-8 z-10">
+            <form id="roiForm" class="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
+                <div class="md:col-span-2 space-y-3">
+                    <label for="investment_amount" class="block text-sm font-medium text-gray-300">Your Investment Capital (INR)</label>
+                    <input type="range" id="investment_amount" min="5000000" max="100000000" step="1000000" value="20000000" class="w-full h-2 bg-gray-700 rounded-lg cursor-pointer">
+                    <div id="investmentValue" class="text-center text-emerald-400 font-bold text-2xl">₹ 2 Crore</div>
+                </div>
+                <div class="space-y-3">
+                    <label for="locality" class="block text-sm font-medium text-gray-300">Target Locality</label>
+                    <select id="locality" class="w-full mt-1 px-4 py-3 bg-gray-800 border border-gray-600 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 text-white">
+                        <optgroup label="South Mumbai">
+                            <option>Colaba</option><option>Malabar Hill</option><option>Worli</option>
+                        </optgroup>
+                        <optgroup label="Western Suburbs">
+                            <option>Bandra</option><option>Juhu</option><option>Andheri</option><option>Goregaon</option><option>Malad</option><option>Borivali</option>
+                        </optgroup>
+                        <optgroup label="Central Suburbs">
+                            <option>Dadar</option><option>Chembur</option><option>Ghatkopar</option><option>Thane</option>
+                        </optgroup>
+                        <optgroup label="Harbour Line & Navi Mumbai">
+                            <option>Panvel</option><option>Vashi</option><option>Seawoods</option><option>Kharghar</option><option>Ulwe</option><option>Airoli</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="space-y-3">
+                    <label for="horizon_years" class="block text-sm font-medium text-gray-300">Hold Period</label>
+                    <input type="range" id="horizon_years" min="3" max="25" step="1" value="10" class="w-full h-2 bg-gray-700 rounded-lg cursor-pointer">
+                    <div id="horizonValue" class="text-center text-emerald-400 font-bold text-2xl">10 Years</div>
+                </div>
+                <div class="md:col-span-4"><button type="submit" class="w-full p-4 bg-emerald-600 hover:bg-emerald-700 rounded-lg font-semibold text-lg">Calculate ROI & Find Properties</button></div>
+            </form>
+        </div>
+
+        <!-- Results Area -->
+        <div id="resultContainer" class="mt-12">
+            <div id="loader" class="loader mx-auto hidden"></div>
+            <div id="recommendations" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"></div>
+            <p id="message" class="text-center text-gray-400 text-xl mt-12"></p>
+        </div>
+    </div>
+
+<script>
+    const form = document.getElementById('roiForm');
+    const recommendationsContainer = document.getElementById('recommendations');
+    const messageContainer = document.getElementById('message');
+    const loader = document.getElementById('loader');
+
+    const formatCurrency = (v) => {
+        const value = Number(v);
+        if (value >= 10000000) return `₹ ${(value/10000000).toFixed(2)} Cr`;
+        return `₹ ${(value/100000).toFixed(2)} L`;
+    };
+    const invSlider = document.getElementById('investment_amount');
+    const invValue = document.getElementById('investmentValue');
+    invValue.textContent = formatCurrency(invSlider.value);
+    invSlider.addEventListener('input', (e) => invValue.textContent = formatCurrency(e.target.value));
+
+    const horSlider = document.getElementById('horizon_years');
+    const horValue = document.getElementById('horizonValue');
+    horValue.textContent = `${horSlider.value} Years`;
+    horSlider.addEventListener('input', (e) => horValue.textContent = `${e.target.value} Years`);
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        recommendationsContainer.innerHTML = '';
+        messageContainer.textContent = '';
+        loader.classList.remove('hidden');
+        
+        const data = {
+            investment_amount: parseInt(invSlider.value),
+            locality: document.getElementById('locality').value,
+            horizon_years: parseInt(horSlider.value)
+        };
+        
+        try {
+            const response = await fetch('/api/v1/calculate-roi', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+
+            if (!response.ok) throw new Error(result.error || 'API request failed');
+
+            if (result.recommendations && result.recommendations.length > 0) {
+                displayRecommendations(result.recommendations);
+            } else {
+                messageContainer.textContent = result.message || "No properties found.";
+            }
+
+        } catch (error) {
+            messageContainer.textContent = `Error: ${error.message}`;
+        } finally {
+            loader.classList.add('hidden');
+        }
+    });
+
+    function displayRecommendations(recs) {
+        recs.forEach(rec => {
+            const card = `
+                <div class="card rounded-xl p-6 flex flex-col justify-between transform hover:-translate-y-2 transition-transform duration-300">
+                    <div>
+                        <h3 class="text-xl font-bold text-white">${rec.building_name} #${rec.flat_number}</h3>
+                        <p class="text-sm text-emerald-400 font-semibold">${rec.locality}</p>
+                        <p class="text-sm text-gray-400 mt-2">Current Value: ${formatCurrency(rec.current_purchase_price)}</p>
+                    </div>
+                    <div class="mt-6 text-center bg-gray-900/50 p-4 rounded-lg">
+                        <p class="text-sm text-gray-300">Predicted Total ROI in ${horSlider.value} Years</p>
+                        <p class="text-5xl font-bold text-emerald-300 my-2">${rec.roi_percent.toFixed(1)}%</p>
+                    </div>
+                    <div class="mt-4 grid grid-cols-2 gap-4 text-sm">
+                        <div class="bg-gray-800 p-3 rounded-lg text-center">
+                            <p class="text-gray-400">Capital Gain</p>
+                            <p class="font-semibold text-white">${formatCurrency(rec.capital_gain)}</p>
+                        </div>
+                        <div class="bg-gray-800 p-3 rounded-lg text-center">
+                            <p class="text-gray-400">Total Rental Income</p>
+                            <p class="font-semibold text-white">${formatCurrency(rec.total_rental_income)}</p>
+                        </div>
+                    </div>
+                </div>`;
+            recommendationsContainer.innerHTML += card;
+        });
+    }
+</script>
+</body>
+</html>
